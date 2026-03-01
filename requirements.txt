@@ -1,0 +1,27 @@
+# Wi-Fi Intrusion Detection System (WIDS) Dependencies
+
+# Core networking and packet analysis
+scapy>=2.5.0
+
+# System utilities  
+psutil>=5.9.0
+
+# Desktop notifications
+plyer>=2.1.0
+
+# Process management (Linux/macOS)
+python-daemon>=3.0.1
+
+# File system monitoring
+watchdog>=3.0.0
+
+# Terminal colors and formatting
+colorama>=0.4.6
+
+# Environment configuration
+python-dotenv>=1.0.0
+
+# Cryptographic operations
+cryptography>=41.0.0
+
+# Note: sqlite3 is included with Python standard library
