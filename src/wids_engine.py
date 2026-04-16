@@ -145,16 +145,31 @@ class WIDSEngine:
                     
             except Exception as e:
                 raise RuntimeError(f"Packet capture not available: {e}")
-                
-            # Start packet sniffing
-            sniff(
-                iface=self.interface,
-                prn=self._process_packet,
-                filter="type mgt",  # Management frames only
-                store=0,  # Don't store packets in memory
-                stop_filter=lambda x: not self.monitoring,
-                timeout=1  # Add timeout to allow graceful shutdown
-            )
+            
+            # Try to sniff with 802.11 filter first (for Wi-Fi adapters)
+            try:
+                self.logger.info("Attempting to sniff Wi-Fi traffic with 802.11 filter...")
+                sniff(
+                    iface=self.interface,
+                    prn=self._process_packet,
+                    filter="type mgt",  # Management frames only (802.11 specific)
+                    store=0,  # Don't store packets in memory
+                    stop_filter=lambda x: not self.monitoring,
+                    timeout=1  # Add timeout to allow graceful shutdown
+                )
+            except Exception as wifi_error:
+                # If 802.11 filter fails, try without filter (for Ethernet or other interfaces)
+                if "802.11" in str(wifi_error) or "link-layer" in str(wifi_error):
+                    self.logger.warning(f"802.11 filter not supported on {self.interface}, trying without filter...")
+                    sniff(
+                        iface=self.interface,
+                        prn=self._process_packet,
+                        store=0,  # Don't store packets in memory
+                        stop_filter=lambda x: not self.monitoring,
+                        timeout=1  # Add timeout to allow graceful shutdown
+                    )
+                else:
+                    raise
             
         except RuntimeError as e:
             if "packet capture" in str(e).lower():
@@ -178,8 +193,17 @@ Alternatively, WIDS can run in simulation mode for testing."""
                 self.notifications.send_alert("WIDS Error", f"Runtime error: {e}")
         
         except Exception as e:
-            self.logger.error(f"Error in monitoring loop: {e}")
-            self.notifications.send_alert("WIDS Error", f"Monitoring error: {e}")
+            error_str = str(e).lower()
+            if "interface" in error_str or "device" in error_str or "no such device" in error_str:
+                self.logger.error(f"Interface error: {e}")
+                self.notifications.send_alert(
+                    "Network Interface Error", 
+                    f"Could not use interface {self.interface}. Check network settings.",
+                    "high"
+                )
+            else:
+                self.logger.error(f"Error in monitoring loop: {e}")
+                self.notifications.send_alert("WIDS Error", f"Monitoring error: {e}")
         finally:
             self.monitoring = False
     
